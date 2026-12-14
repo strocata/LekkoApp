@@ -105,7 +105,7 @@ export default function App() {
             </button>
           </Topbar>
           <div className="view active">
-            {view === "dashboard" && <Dashboard />}
+            {view === "dashboard" && <Dashboard user={user} setView={setView} />}
             {view === "tasks" && <Tasks />}
             {view === "projects" && <Projects setView={setView} />}
             {view === "project" && <ProjectDetail />}

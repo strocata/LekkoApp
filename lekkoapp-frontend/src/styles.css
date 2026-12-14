@@ -869,3 +869,30 @@ input, select, textarea { font-family: inherit; color: inherit; }
   cursor: pointer;
 }
 .now-mini:hover { border-color: var(--fg-3); }
+
+/* ============================================
+   Dashboard
+   ============================================ */
+.dash-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.dash-grid.wide-left { grid-template-columns: 1.4fr 1fr; }
+@media (max-width: 900px) {
+  .dash-grid, .dash-grid.wide-left { grid-template-columns: 1fr; }
+}
+.summary-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 20px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px dotted var(--line);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.summary-row:hover { background: var(--bg-2); }
+.summary-row .title { font-size: 13px; color: var(--fg-0); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.linkbtn { background: none; border: 0; padding: 0; cursor: pointer; color: var(--fg-1); font-family: inherit; }
+.linkbtn:hover { color: var(--fg-0); }
