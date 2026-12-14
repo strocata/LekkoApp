@@ -66,5 +66,9 @@ export function toRequest(task) {
     priority: task.priority,
     recurrence: task.recurrence,
     projectId: task.projectId,
+    tagIds: (task.tags ?? []).map((t) => t.id),
   };
 }
+
+// Tag colors: muted tones that read well on both the light and the dark theme.
+export const TAG_COLORS = ["#7c8796", "#c0574f", "#c98a2b", "#6f9a4f", "#3f8f8a", "#4f74b3", "#7a5fb0", "#b05f8a"];

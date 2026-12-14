@@ -2,12 +2,13 @@ import { useEffect, useState } from "react";
 import { PRIORITIES, RECURRENCES, STATUSES, fromDateInput, parseUtc, toDateInput } from "../taskUtils.js";
 import DatePicker from "./DatePicker.jsx";
 import Select from "./Select.jsx";
+import TagChip from "./TagChip.jsx";
 
 // Modal form for creating (task = null) or editing (task = object) a task.
 // It doesn't call the API itself: it hands the data to onSave / onDelete,
 // and the Tasks screen decides what to do with it.
 // `defaults` pre-fills a new task, e.g. { projectId } when adding from a project page.
-export default function TaskForm({ task, defaults, projects, onSave, onDelete, onClose }) {
+export default function TaskForm({ task, defaults, projects, tags = [], onSave, onDelete, onClose }) {
   const isEdit = Boolean(task);
 
   // One state object for the whole form. `set("title")` makes an onChange handler for that field.
@@ -20,6 +21,7 @@ export default function TaskForm({ task, defaults, projects, onSave, onDelete, o
     priority: task?.priority ?? "Medium",
     recurrence: task?.recurrence ?? "None",
     projectId: task?.projectId ?? defaults?.projectId ?? "",
+    tagIds: (task?.tags ?? []).map((t) => t.id),
   }));
   const set = (field) => (e) => setForm({ ...form, [field]: e.target.value });
   // Our <Select> hands back the value itself, not an event.
@@ -62,6 +64,7 @@ export default function TaskForm({ task, defaults, projects, onSave, onDelete, o
         priority: form.priority,
         recurrence: form.recurrence,
         projectId: form.projectId || null,
+        tagIds: form.tagIds,
       }),
     );
   }
@@ -118,6 +121,20 @@ export default function TaskForm({ task, defaults, projects, onSave, onDelete, o
               <Select id="t-rec" value={form.recurrence} options={recurrenceOptions} onChange={pick("recurrence")} />
             </div>
           </div>
+
+          {tags.length > 0 && (
+            <div className="field">
+              <label>Tags</label>
+              <div className="tag-list">
+                {tags.map((t) => {
+                  const on = form.tagIds.includes(t.id);
+                  const toggle = () =>
+                    setForm({ ...form, tagIds: on ? form.tagIds.filter((id) => id !== t.id) : [...form.tagIds, t.id] });
+                  return <TagChip key={t.id} tag={t} selected={on} onClick={toggle} />;
+                })}
+              </div>
+            </div>
+          )}
 
           {error && (
             <div className="status bad" role="alert" style={{ justifyContent: "flex-start", padding: "8px 10px" }}>

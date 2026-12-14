@@ -1,21 +1,23 @@
 import { useCallback, useEffect, useState } from "react";
-import { projects as projectsApi, tasks as tasksApi } from "../api.js";
+import { projects as projectsApi, tags as tagsApi, tasks as tasksApi } from "../api.js";
 import { toRequest } from "../taskUtils.js";
 
 // Everything a screen needs to show and edit tasks:
-//   const { tasks, projects, loading, error, reload, toggleDone, saveTask, deleteTask } = useTasks();
+//   const { tasks, projects, tags, loading, error, reload, toggleDone, saveTask, deleteTask } = useTasks();
 // Used by the Tasks screen and the project page, so both behave the same.
 export function useTasks() {
   const [tasks, setTasks] = useState([]);
   const [projects, setProjects] = useState([]);
+  const [tags, setTags] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   const reload = useCallback(async () => {
     try {
-      const [t, p] = await Promise.all([tasksApi.list(), projectsApi.list()]);
+      const [t, p, g] = await Promise.all([tasksApi.list(), projectsApi.list(), tagsApi.list()]);
       setTasks(t);
       setProjects(p);
+      setTags(g);
       setError("");
     } catch (err) {
       setError(err.message);
@@ -54,5 +56,5 @@ export function useTasks() {
 
   const projectName = (id) => projects.find((p) => p.id === id)?.name;
 
-  return { tasks, projects, projectName, loading, error, reload, toggleDone, saveTask, deleteTask };
+  return { tasks, projects, tags, projectName, loading, error, reload, toggleDone, saveTask, deleteTask };
 }

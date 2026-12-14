@@ -65,6 +65,14 @@ export const timerLog = {
   since: (date) => api(`/timerlog/sessions?from=${encodeURIComponent(date.toISOString())}`),
 };
 
+// Tags (LekkoApp.API/Controllers/TagsController.cs)
+export const tags = {
+  list: () => api("/tags"), // [{ id, name, color, taskCount }]
+  create: (name, color) => api("/tags", { method: "POST", body: { name, color } }),
+  update: (id, name, color) => api(`/tags/${id}`, { method: "PUT", body: { name, color } }),
+  remove: (id) => api(`/tags/${id}`, { method: "DELETE" }), // removed from its tasks too
+};
+
 // Dashboard (LekkoApp.API/Controllers/DashboardController.cs)
 // getTimezoneOffset() is minutes *behind* UTC (-120 for UTC+2), the API wants minutes ahead.
 export const dashboard = {

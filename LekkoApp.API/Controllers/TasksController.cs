@@ -13,17 +13,20 @@ namespace LekkoApp.API.Controllers;
 
 public class TasksController : BaseApiController
 {
+    private readonly ApplicationDbContext _context;
     private readonly ITaskRepository _taskRepository;
     private readonly IProjectRepository _projectRepository;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly ILogger<TasksController> _logger;
 
     public TasksController(
+        ApplicationDbContext context,
         ITaskRepository taskRepository,
         IProjectRepository projectRepository,
         UserManager<ApplicationUser> userManager,
         ILogger<TasksController> logger)
     {
+        _context = context;
         _taskRepository = taskRepository;
         _projectRepository = projectRepository;
         _userManager = userManager;
@@ -35,6 +38,14 @@ public class TasksController : BaseApiController
         projectId is null
         || await _projectRepository.GetProjectByIdForUserAsync(projectId.Value, userId) is not null;
 
+    // The caller's own tags with these ids, or null if any id is unknown / someone else's.
+    private async Task<List<Tag>?> LoadOwnTagsAsync(IEnumerable<Guid> ids, string userId)
+    {
+        var wanted = ids.Distinct().ToList();
+        var tags = await _context.Tags.Where(t => t.UserId == userId && wanted.Contains(t.Id)).ToListAsync();
+        return tags.Count == wanted.Count ? tags : null;
+    }
+
     [HttpGet]
     public async Task<ActionResult<IEnumerable<TaskResponse>>> Get(
         string? search,
@@ -45,7 +56,7 @@ public class TasksController : BaseApiController
         var user = await _userManager.GetUserAsync(User);
         if (user == null) return Unauthorized();
 
-        var query = _taskRepository.GetByUserQueryable(user).Where(t => !t.IsDeleted);
+        IQueryable<PomodoroTask> query = _taskRepository.GetByUserQueryable(user).Include(t => t.Tags);
 
         if (!string.IsNullOrEmpty(search))
         {
@@ -106,6 +117,9 @@ public class TasksController : BaseApiController
         if (!await IsOwnProjectOrNone(request.ProjectId, user.Id))
             return BadRequest(new { error = "Project not found" });
 
+        var tags = await LoadOwnTagsAsync(request.TagIds ?? [], user.Id);
+        if (tags == null) return BadRequest(new { error = "Tag not found" });
+
         var task = new PomodoroTask
         {
             Title = request.Title,
@@ -116,6 +130,7 @@ public class TasksController : BaseApiController
             ProjectId = request.ProjectId,
             Priority = request.Priority,
             Recurrence = request.Recurrence,
+            Tags = tags,
             User = null
         };
 
@@ -139,6 +154,16 @@ public class TasksController : BaseApiController
 
         if (!await IsOwnProjectOrNone(request.ProjectId, user.Id))
             return BadRequest(new { error = "Project not found" });
+
+        // Tags are loaded either way: the response lists them.
+        await _context.Entry(existing).Collection(t => t.Tags!).LoadAsync();
+        if (request.TagIds != null)
+        {
+            var tags = await LoadOwnTagsAsync(request.TagIds, user.Id);
+            if (tags == null) return BadRequest(new { error = "Tag not found" });
+            existing.Tags!.Clear();
+            foreach (var tag in tags) existing.Tags.Add(tag);
+        }
 
         var wasCompleted = existing.Status == TaskStatus.Completed;
 
@@ -199,6 +224,7 @@ public class TasksController : BaseApiController
             Priority = completed.Priority,
             Recurrence = completed.Recurrence,
             ProjectId = completed.ProjectId,
+            Tags = completed.Tags?.ToList(), // the next occurrence keeps the same tags
             Status = TaskStatus.NotStarted,
             DueDate = nextDueDate,
             User = null
@@ -212,6 +238,7 @@ public class TasksController : BaseApiController
         t.Id, t.TaskNumber, t.Title, t.Description,
         t.EstimatedPomodoros, t.CompletedPomodoros,
         t.Status.ToString(), t.Priority.ToString(), t.Recurrence.ToString(),
-        t.DueDate, t.ProjectId, t.CreatedAt, t.UpdatedAt
+        t.DueDate, t.ProjectId, t.CreatedAt, t.UpdatedAt,
+        (t.Tags ?? []).OrderBy(tag => tag.Name).Select(tag => new TaskTagResponse(tag.Id, tag.Name, tag.Color)).ToList()
     );
 }

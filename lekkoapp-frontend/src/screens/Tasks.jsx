@@ -1,15 +1,17 @@
 import { useState } from "react";
 import EmptyState from "../components/EmptyState.jsx";
 import TaskForm from "../components/TaskForm.jsx";
+import TagChip from "../components/TagChip.jsx";
 import TaskTable from "../components/TaskTable.jsx";
 import { useTasks } from "../tasks/useTasks.js";
 import { STATUSES, pad2 } from "../taskUtils.js";
 
 const TABS = [{ value: "all", label: "All" }, ...STATUSES];
 
-export default function Tasks() {
+// tagFilter lives in App so the Tags screen can open this screen already filtered by a tag.
+export default function Tasks({ tagFilter = null, setTagFilter = () => {} }) {
   // Loading, saving and the "done" checkbox live in a shared hook (also used by the project page).
-  const { tasks: rows, projects: projectList, projectName, loading, error, reload, toggleDone, saveTask, deleteTask } = useTasks();
+  const { tasks: rows, projects: projectList, tags, projectName, loading, error, reload, toggleDone, saveTask, deleteTask } = useTasks();
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
   // editing: null = modal closed, "new" = create form, task object = edit form
@@ -19,7 +21,8 @@ export default function Tasks() {
   const q = search.trim().toLowerCase();
   const matchesSearch = (t) =>
     !q || t.title.toLowerCase().includes(q) || (t.description ?? "").toLowerCase().includes(q) || String(t.taskNumber) === q.replace("#", "");
-  const searched = rows.filter(matchesSearch);
+  const matchesTag = (t) => !tagFilter || (t.tags ?? []).some((g) => g.id === tagFilter);
+  const searched = rows.filter((t) => matchesSearch(t) && matchesTag(t));
   const visible = searched.filter((t) => filter === "all" || t.status === filter);
   const countFor = (value) => (value === "all" ? searched.length : searched.filter((t) => t.status === value).length);
 
@@ -64,6 +67,16 @@ export default function Tasks() {
         />
       </div>
 
+      {tags.length > 0 && (
+        <div className="tag-list" style={{ marginBottom: 16 }}>
+          <span className="cap" style={{ marginRight: 4 }}>Tag</span>
+          <button type="button" className={`tag-chip toggle ${tagFilter ? "" : "on"}`} onClick={() => setTagFilter(null)}>All</button>
+          {tags.map((t) => (
+            <TagChip key={t.id} tag={t} selected={tagFilter === t.id} onClick={() => setTagFilter(tagFilter === t.id ? null : t.id)} />
+          ))}
+        </div>
+      )}
+
       <div className="panel">
         {loading ? (
           <EmptyState title="Loading…" />
@@ -91,6 +104,7 @@ export default function Tasks() {
         <TaskForm
           task={editing === "new" ? null : editing}
           projects={projectList}
+          tags={tags}
           onSave={handleSave}
           onDelete={handleDelete}
           onClose={() => setEditing(null)}

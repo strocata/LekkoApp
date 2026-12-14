@@ -36,6 +36,12 @@ export default function App() {
   // `view` = which screen is shown. Changing it re-renders the page.
   const [view, setView] = useState("dashboard");
   const [projectId, setProjectId] = useState(null); // which project the "project" view shows
+  const [tagFilter, setTagFilter] = useState(null); // Tasks screen: show only tasks with this tag
+
+  function openTasksWithTag(id) {
+    setTagFilter(id);
+    setView("tasks");
+  }
 
   function openProject(id) {
     setProjectId(id);
@@ -112,13 +118,13 @@ export default function App() {
           </Topbar>
           <div className="view active">
             {view === "dashboard" && <Dashboard user={user} setView={setView} />}
-            {view === "tasks" && <Tasks />}
+            {view === "tasks" && <Tasks tagFilter={tagFilter} setTagFilter={setTagFilter} />}
             {view === "projects" && <Projects onOpen={openProject} />}
             {view === "project" && projectId && (
               // key: a different project = a fresh component with its own state
               <ProjectDetail key={projectId} projectId={projectId} onBack={() => setView("projects")} />
             )}
-            {view === "tags" && <Tags />}
+            {view === "tags" && <Tags onOpenTag={openTasksWithTag} />}
             {view === "timer" && <Timer />}
           </div>
         </main>

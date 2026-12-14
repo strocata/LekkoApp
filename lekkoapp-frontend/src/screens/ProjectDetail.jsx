@@ -14,7 +14,7 @@ export default function ProjectDetail({ projectId, onBack }) {
   const [editingProject, setEditingProject] = useState(false);
   // editingTask: null = closed, "new" = create (in this project), task object = edit
   const [editingTask, setEditingTask] = useState(null);
-  const { tasks, projects, loading, toggleDone, saveTask, deleteTask } = useTasks();
+  const { tasks, projects, tags, loading, toggleDone, saveTask, deleteTask } = useTasks();
 
   // The project itself (name, dates, stats) comes from /api/projects/{id}.
   const reloadProject = useCallback(async () => {
@@ -139,6 +139,7 @@ export default function ProjectDetail({ projectId, onBack }) {
           task={editingTask === "new" ? null : editingTask}
           defaults={{ projectId }}
           projects={projects}
+          tags={tags}
           onSave={handleSaveTask}
           onDelete={handleDeleteTask}
           onClose={() => setEditingTask(null)}

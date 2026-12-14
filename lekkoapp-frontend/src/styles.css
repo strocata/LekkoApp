@@ -924,3 +924,84 @@ input, select, textarea { font-family: inherit; color: inherit; }
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+
+/* ============================================
+   Tags
+   ============================================ */
+.tag-list { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg-1);
+  color: var(--fg-1);
+  font: inherit;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+.tag-chip.toggle { cursor: pointer; padding: 4px 10px; }
+.tag-chip.toggle:hover { border-color: var(--fg-3); color: var(--fg-0); }
+.tag-chip.toggle.on { border-color: var(--fg-0); color: var(--fg-0); background: var(--bg-3); }
+.tag-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.tag-dot.big { width: 10px; height: 10px; }
+
+.tag-row {
+  display: grid;
+  grid-template-columns: 10px 1fr auto auto;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 20px;
+  border-bottom: 1px dotted var(--line);
+}
+.tag-row:last-child { border-bottom: none; }
+.tag-row.editing { display: block; background: var(--bg-2); }
+.tag-row-name { color: var(--fg-0); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tag-row .linkbtn:disabled { color: var(--fg-3); cursor: default; }
+
+.tag-editor { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.swatches { display: flex; gap: 6px; }
+.swatch {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  outline: 1px solid var(--line);
+  cursor: pointer;
+  padding: 0;
+}
+.swatch.on { border-color: var(--bg-1); outline: 2px solid var(--fg-0); }
+
+.table .status { white-space: nowrap; }
+
+/* Task title cell: everything on one line so rows keep the same height */
+.table td.title { max-width: 0; width: 100%; } /* take the free width, never grow the table */
+.title-line { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; overflow: hidden; }
+.title-text { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* Tags give up space long before the title does (shrink 1000 vs 1).
+   They wrap onto a hidden second line, so a tag that doesn't fit disappears whole
+   instead of being cut in half. */
+.title-tags {
+  flex: 0 1000 auto;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  height: 20px; /* one chip incl. its border */
+  overflow: hidden;
+}
+.table td.num { white-space: nowrap; }
+.mini-tag { flex: none; display: inline-flex; }
+.mini-tag .tag-chip,
+.tag-chip.more { padding: 0 7px; font-size: 10px; line-height: 18px; gap: 5px; }
+.mini-tag .tag-name { max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
+.tag-chip.more { flex: none; color: var(--fg-2); cursor: default; }
+
+/* Project column: one line, long names end in … (full name on hover) */
+.table td.project-cell { max-width: 150px; }
+.project-tag { max-width: 100%; white-space: nowrap; vertical-align: middle; }
+.project-tag .tag-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }

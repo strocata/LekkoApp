@@ -1,4 +1,5 @@
 import { describeDue, pad2, parseUtc, priorityInfo, statusInfo } from "../taskUtils.js";
+import TagChip from "./TagChip.jsx";
 
 // The task table used on the Tasks screen and on a project's page.
 //   tasks       – task objects from the API
@@ -38,6 +39,29 @@ export default function TaskTable({ tasks, projectName, onToggle, onOpen }) {
   );
 }
 
+const MAX_INLINE_TAGS = 2;
+
+function InlineTags({ tags }) {
+  if (tags.length === 0) return null;
+  const shown = tags.slice(0, MAX_INLINE_TAGS);
+  const hidden = tags.slice(MAX_INLINE_TAGS);
+  return (
+    <>
+      {/* when space is tight these get cut off first, before the title does */}
+      <span className="title-tags" title={tags.map((t) => t.name).join(", ")}>
+        {shown.map((t) => (
+          <span key={t.id} className="mini-tag">
+            <TagChip tag={t} />
+          </span>
+        ))}
+      </span>
+      {hidden.length > 0 && (
+        <span className="tag-chip more" title={hidden.map((t) => t.name).join(", ")}>+{hidden.length}</span>
+      )}
+    </>
+  );
+}
+
 function TaskTableRow({ task, project, showProject, onToggle, onOpen }) {
   const done = task.status === "Completed";
   const due = describeDue(parseUtc(task.dueDate), done);
@@ -50,11 +74,27 @@ function TaskTableRow({ task, project, showProject, onToggle, onOpen }) {
         <span className={`checkbox ${done ? "on" : ""}`} onClick={onToggle} title={done ? "Mark as not done" : "Mark as done"}></span>
       </td>
       <td className="num">{pad2(task.taskNumber)}</td>
-      <td className="title" style={done ? { color: "var(--fg-3)", textDecoration: "line-through" } : undefined}>
-        {task.title}
-        {task.recurrence !== "None" && <span className="cap dim" style={{ marginLeft: 8 }}>↻ {task.recurrence}</span>}
+      <td className="title">
+        {/* One line, always: title (cut with … when long), repeat marker, up to 2 tags, "+N" for the rest. */}
+        <div className="title-line">
+          <span className="title-text" title={task.title} style={done ? { color: "var(--fg-3)", textDecoration: "line-through" } : undefined}>
+            {task.title}
+          </span>
+          {task.recurrence !== "None" && <span className="cap dim" style={{ flex: "none" }}>↻ {task.recurrence}</span>}
+          <InlineTags tags={task.tags ?? []} />
+        </div>
       </td>
-      {showProject && <td>{project ? <span className="tag">{project}</span> : <span className="dim">—</span>}</td>}
+      {showProject && (
+        <td className="project-cell">
+          {project ? (
+            <span className="tag project-tag" title={project}>
+              <span className="tag-text">{project}</span>
+            </span>
+          ) : (
+            <span className="dim">—</span>
+          )}
+        </td>
+      )}
       <td>
         <div className="row" style={{ gap: 8 }}>
           <div className="dotbar">
