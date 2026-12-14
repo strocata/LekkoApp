@@ -1,311 +1,250 @@
 # LekkoApp - Productivity Management Application
 
-![LekkoApp1](LekkoApp/wwwroot/LekkoApp1.png)
-![LekkoApp2](LekkoApp/wwwroot/LekkoApp2.png)
-![LekkoApp3](LekkoApp/wwwroot/LekkoApp3.png)
-![LekkoApp4](LekkoApp/wwwroot/LekkoApp4.png)
-![LekkoApp5](LekkoApp/wwwroot/LekkoApp5.png)
-![LekkoApp6](LekkoApp/wwwroot/LekkoApp6.png)
-
 ![.NET](https://img.shields.io/badge/.NET-8.0-purple)
+![React](https://img.shields.io/badge/React-19-61dafb)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 ![Status](https://img.shields.io/badge/status-active-success)
 
-A comprehensive ToDo list application with integrated Pomodoro Timer, built with ASP.NET Core MVC and Entity Framework Core.
+A ToDo list application with an integrated Pomodoro timer. An ASP.NET Core Web API with Entity Framework Core and SQL Server serves a React frontend (Vite). The original ASP.NET Core MVC app is still in the solution and uses the same database.
 
 ## 🌟 Features
 
 ### Task Management
-- ✅ Create, edit, and delete tasks with rich metadata
+- ✅ Create, edit, and delete tasks
 - 📊 Priority levels (Low, Medium, High)
-- 🎯 Status tracking (Not Started, In Progress, Completed)
-- 📅 Due dates with overdue tracking
-- 🔄 Recurring tasks (Daily, Weekly, Monthly)
-- 🏷️ Tag support for categorization
-- 📦 Organize tasks into projects
-- 🌲 Subtask support (parent-child relationships)
+- 🎯 Status tracking (Not Started, In Progress, On Hold, Completed, Cancelled)
+- 📅 Due dates with overdue highlighting
+- 🔄 Recurring tasks (Daily, Weekly, Monthly): completing one creates the next occurrence
+- 🏷️ Tags with colors, a tag filter, and a task count per tag
+- 📦 Projects with progress tracking
+- 🗑️ Soft delete: deleted tasks disappear from the app, but their finished pomodoros still count in statistics
 
 ### Pomodoro Timer
-- ⏱️ Integrated timer for focused work sessions
-- 📈 Session tracking linked to tasks
-- 📊 Automatic pomodoro completion counting
-- 📉 Historical session analytics
+- ⏱️ Focus (25 min), short break (5 min), and long break (15 min, every 4th break)
+- 📈 Focus sessions are logged against a task, and finished ones add to the task's pomodoro count
+- 🔁 The timer keeps running while you switch screens and survives a page reload
+- 📜 Today's log of completed and interrupted sessions
 
 ### Dashboard & Analytics
-- 📈 Real-time task statistics
-- 📊 Pomodoro productivity charts
+- 📈 Pomodoros today, tasks completed, tasks in progress, focus minutes
+- 📊 Pomodoro activity for the last 7 days (in your local time zone)
 - 🎯 Task distribution by status
-- ⚠️ Overdue task alerts
-- 📉 Weekly trend analysis
+- ⚠️ Overdue tasks and an "up next" list
 
 ### Security
-- 🔐 ASP.NET Core Identity authentication
-- 🛡️ Secure password policies
-- 🔒 Account lockout protection
-- 👤 Per-user data isolation
-- 🍪 Secure cookie management
+- 🔐 ASP.NET Core Identity authentication (cookie shared by the API and the MVC app)
+- 🛡️ Password policy: 8+ characters, upper and lower case, digit, symbol
+- 🔒 Account lockout after 5 failed attempts (15 minutes)
+- 👤 Per-user data isolation: every query is scoped to the signed-in user, and ids of other users' data are rejected
+- 🍪 HttpOnly auth cookie, `Secure` outside Development
+
+## 🧱 Architecture
+
+| Project | What it is |
+|---|---|
+| `LekkoApp.Core` | Domain models, `ApplicationDbContext`, EF Core migrations, repositories, services |
+| `LekkoApp.API` | REST API (`/api/...`) used by the React frontend, with Swagger in Development |
+| `lekkoapp-frontend` | React 19 + Vite single-page app |
+| `LekkoApp.MVC` | The original server-rendered app (Razor views, Identity UI, registration) |
+| `LekkoApp.Tests` | xUnit tests (EF Core InMemory, Moq, FluentAssertions) |
+
+The API and the MVC app share the database and the Data Protection keys, so one sign-in cookie (`.LekkoApp.Auth`) works for both.
 
 ## 🚀 Getting Started
 
 ### Prerequisites
 
 - [.NET 8.0 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
-- [SQL Server 2019+](https://www.microsoft.com/sql-server) or [SQL Server Express](https://www.microsoft.com/sql-server/sql-server-downloads)
-- [Visual Studio 2022](https://visualstudio.microsoft.com/) or [VS Code](https://code.visualstudio.com/)
+- [Node.js](https://nodejs.org/) 20+ (for the frontend)
+- SQL Server 2019+. On macOS or Linux, run it in Docker (see below).
+- The EF Core CLI: `dotnet tool install --global dotnet-ef`
 
-### Installation
+### 1. Clone the repository
 
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/strocata/LekkoApp.git
-   cd LekkoApp
-   ```
+```bash
+git clone https://github.com/strocata/LekkoApp.git
+cd LekkoApp
+```
 
-2. **Configure Database Connection**
+### 2. Start SQL Server (Docker)
 
-   **For Development (Recommended):**
-   ```bash
-   cd LekkoApp
-   dotnet user-secrets init
-   dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost;Database=LekkoAppDb;Integrated Security=true;TrustServerCertificate=True;"
-   ```
+```bash
+docker run -d --name lekko-sql \
+  -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD='<YourStrong!Passw0rd>' \
+  -p 1433:1433 -v lekko-sql-data:/var/opt/mssql \
+  mcr.microsoft.com/mssql/server:2022-latest
+```
 
-   **Alternative:** Edit `appsettings.json` (not recommended for credentials)
-   ```json
-   {
-     "ConnectionStrings": {
-       "DefaultConnection": "Server=localhost;Database=LekkoAppDb;Integrated Security=true;TrustServerCertificate=True;"
-     }
-   }
-   ```
+The `-v` volume keeps the database when the container is removed.
 
-3. **Restore NuGet Packages**
-   ```bash
-   dotnet restore
-   ```
+### 3. Configure the connection string
 
-4. **Apply Database Migrations**
-   ```bash
-   dotnet ef database update
-   ```
+The API and the MVC app each have their own user secrets, so set them for both. Never put credentials in `appsettings.json`.
 
-5. **Install Frontend Dependencies**
-   ```bash
-   npm install
-   ```
+```bash
+CONN='Server=localhost,1433;Database=LekkoAppDb;User Id=sa;Password=<YourStrong!Passw0rd>;TrustServerCertificate=True;MultipleActiveResultSets=true'
 
-6. **Run the Application**
-   ```bash
-   dotnet run
-   ```
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "$CONN" --project LekkoApp.API
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "$CONN" --project LekkoApp.MVC
+```
 
-7. **Access the Application**
+Optional: share the sign-in cookie between the API and the MVC app by pointing both at the same key folder.
 
-   Open your browser and navigate to: `https://localhost:5001`
+```bash
+dotnet user-secrets set "DataProtection:KeysPath" "$HOME/.lekko/dp-keys" --project LekkoApp.API
+dotnet user-secrets set "DataProtection:KeysPath" "$HOME/.lekko/dp-keys" --project LekkoApp.MVC
+```
+
+### 4. Create the database
+
+```bash
+dotnet ef database update --project LekkoApp.Core --startup-project LekkoApp.MVC --context ApplicationDbContext
+```
+
+The MVC app also applies pending migrations by itself when it starts in Development.
+
+### 5. Run the API
+
+```bash
+dotnet run --project LekkoApp.API --launch-profile http
+```
+
+The API listens on `http://localhost:5002`. Swagger is at `http://localhost:5002/swagger`.
+
+### 6. Run the frontend
+
+```bash
+cd lekkoapp-frontend
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173`. In development, Vite forwards `/api/*` to `http://localhost:5002`, so the browser sees a single origin.
+
+### 7. Create an account
+
+The React app has no sign-up page yet. Register in the MVC app: run `dotnet run --project LekkoApp.MVC --launch-profile http`, open `http://localhost:5001/Identity/Account/Register`, and confirm the email with the link shown after registration. Then sign in to the React app with the same account.
 
 ## 📁 Project Structure
 
 ```
 LekkoApp/
-├── Controllers/          # MVC Controllers
-│   ├── TasksController.cs
-│   ├── ProjectsController.cs
-│   ├── DashboardController.cs
-│   └── TimerController.cs
-├── Models/               # Domain models
-│   ├── Task.cs
-│   ├── Project.cs
-│   ├── PomodoroSession.cs
-│   └── Enums/
-├── Views/                # Razor views
-│   ├── Tasks/
-│   ├── Projects/
-│   ├── Dashboard/
-│   └── Shared/
-├── Repositories/         # Data access layer
-│   ├── TaskRepository.cs
-│   └── ProjectRepository.cs
-├── Data/                 # DbContext and Identity
-│   ├── ApplicationDbContext.cs
-│   └── ApplicationUser.cs
-├── Migrations/           # EF Core migrations
-├── wwwroot/              # Static files (CSS, JS, images)
-└── Program.cs            # Application entry point
+├── LekkoApp.Core/
+│   ├── Data/                 # ApplicationDbContext, ApplicationUser
+│   ├── Models/               # PomodoroTask, Project, PomodoroSession, Tag, Enums/
+│   ├── Repositories/         # TaskRepository, ProjectRepository
+│   ├── Services/             # DashboardService
+│   └── Migrations/           # EF Core migrations
+├── LekkoApp.API/
+│   ├── Controllers/          # Auth, Tasks, Projects, Tags, TimerLog, Dashboard
+│   ├── DTOs/                 # Request/response records
+│   └── Program.cs
+├── LekkoApp.MVC/
+│   ├── Controllers/          # Razor MVC controllers
+│   ├── Views/                # Razor views
+│   ├── Areas/Identity/       # Identity UI (register, login)
+│   └── Program.cs
+├── LekkoApp.Tests/
+│   └── Repositories/         # TaskRepository tests
+└── lekkoapp-frontend/
+    ├── src/
+    │   ├── screens/          # Dashboard, Tasks, Projects, ProjectDetail, Tags, Timer, Login
+    │   ├── components/       # Sidebar, TaskTable, TaskForm, Select, DatePicker, ...
+    │   ├── timer/            # App-wide timer state (React context)
+    │   ├── tasks/            # useTasks hook
+    │   ├── api.js            # All calls to the API
+    │   └── styles.css
+    └── vite.config.js        # Dev proxy for /api
 ```
+
+## 🔌 API Overview
+
+All endpoints except login require the auth cookie. Enums are sent and returned as names, e.g. `"InProgress"`.
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` | Sign in, sign out, current user |
+| `GET/POST /api/tasks`, `GET/PUT/DELETE /api/tasks/{id}` | Tasks (with `tagIds` and `projectId`) |
+| `GET/POST /api/projects`, `GET/PUT/DELETE /api/projects/{id}` | Projects with progress stats |
+| `GET/POST /api/tags`, `PUT/DELETE /api/tags/{id}` | Tags with task counts |
+| `POST /api/timerlog/start`, `/complete`, `/interrupt`, `GET /api/timerlog/sessions` | Pomodoro sessions |
+| `GET /api/dashboard?utcOffsetMinutes=` | Dashboard statistics |
 
 ## 🗄️ Database Schema
 
 ### Core Tables
 
-- **Tasks** - Main task entity with status, priority, due dates
+- **PomodoroTasks** - Tasks with status, priority, due date, recurrence, pomodoro counts, `IsDeleted`
 - **Projects** - Project grouping for tasks
-- **PomodoroSessions** - Timer session tracking
-- **Tags** - Task categorization
+- **Pomodoros** - Timer sessions (start, end, status, interrupt reason)
+- **Tags** - User-defined tags with a color
+- **PomodoroTaskTag** - Task ↔ tag links
 - **AspNetUsers** - User accounts (Identity)
 
 ### Relationships
 
-- User → Tasks (one-to-many)
-- User → Projects (one-to-many)
-- Project → Tasks (one-to-many)
-- Task → PomodoroSessions (one-to-many)
-- Task → Tags (many-to-many)
-- Task → Subtasks (self-referencing)
+- User → Tasks, Projects, Tags (one-to-many)
+- Project → Tasks (one-to-many, optional)
+- Task → Pomodoro sessions (one-to-many)
+- Task ↔ Tags (many-to-many)
+- Task → Subtasks (self-referencing; in the data model, not yet in the UI)
 
 ## 🛠️ Development
 
 ### Running Tests
 
 ```bash
-cd LekkoApp.Tests
-dotnet test
+dotnet test LekkoApp.Tests
+```
+
+### Frontend checks
+
+```bash
+cd lekkoapp-frontend
+npm run lint
+npm run build
 ```
 
 ### Creating Migrations
 
 ```bash
-dotnet ef migrations add MigrationName
-dotnet ef database update
+dotnet ef migrations add MigrationName --project LekkoApp.Core --startup-project LekkoApp.MVC --context ApplicationDbContext
+dotnet ef database update --project LekkoApp.Core --startup-project LekkoApp.MVC --context ApplicationDbContext
 ```
 
 ### Building for Production
 
 ```bash
-dotnet publish -c Release -o ./publish
+dotnet publish LekkoApp.API -c Release -o ./publish/api
+cd lekkoapp-frontend && npm run build   # static files in lekkoapp-frontend/dist
 ```
+
+In production the frontend and the API are on different origins unless you serve them together. List the frontend's origin in `AllowedOrigins` in the API settings; the CORS policy allows credentials for those origins.
 
 ## 🔧 Configuration
 
-### User Secrets (Development)
-
-Store sensitive configuration securely:
-
-```bash
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "your-connection-string"
-dotnet user-secrets set "EmailSettings:SmtpServer" "smtp.gmail.com"
-```
+| Setting | Where | Notes |
+|---|---|---|
+| `ConnectionStrings:DefaultConnection` | user secrets / environment | Required by the API and the MVC app |
+| `DataProtection:KeysPath` | user secrets / environment | Same folder for the API and the MVC app to share the sign-in cookie (default `./dp-keys`) |
+| `AllowedOrigins` | `LekkoApp.API/appsettings.json` | Frontend origins allowed by CORS (default `http://localhost:5173`) |
 
 ### Environment Variables (Production)
 
 ```bash
 export ConnectionStrings__DefaultConnection="Server=prod-server;..."
+export DataProtection__KeysPath="/var/lekko/dp-keys"
 export ASPNETCORE_ENVIRONMENT=Production
 ```
 
-### Application Settings
+## 🔐 Security Checklist for Production
 
-Key configuration options in `appsettings.json`:
-
-```json
-{
-  "Logging": {
-    "LogLevel": {
-      "Default": "Information",
-      "Microsoft.AspNetCore": "Warning"
-    }
-  },
-  "AllowedHosts": "yourdomain.com"
-}
-```
-
-## 🔐 Security Best Practices
-
-### Implemented Security Features
-
-- ✅ ASP.NET Core Identity with email confirmation
-- ✅ Strong password requirements (8+ chars, mixed case, special chars)
-- ✅ Account lockout after failed login attempts
-- ✅ Anti-forgery tokens on all forms
-- ✅ HTTPS enforcement
-- ✅ Secure cookie settings (HttpOnly, Secure, SameSite)
-- ✅ User secrets for sensitive data
-- ✅ SQL injection protection via EF Core parameterization
-- ✅ XSS protection via Razor encoding
-
-### Security Checklist for Production
-
-- [ ] Rotate all credentials and API keys
-- [ ] Enable HTTPS with valid SSL certificate
-- [ ] Configure allowed hosts in `appsettings.json`
-- [ ] Enable audit logging
+- [ ] Keep credentials out of the repository (user secrets locally, a secret store in production)
+- [ ] Enable HTTPS with a valid certificate
+- [ ] Set `AllowedHosts` and `AllowedOrigins` to your real domains
+- [ ] Store Data Protection keys somewhere persistent and private
 - [ ] Set up database backups
-- [ ] Configure rate limiting
-- [ ] Enable CORS policies appropriately
-- [ ] Use Azure Key Vault or AWS Secrets Manager for secrets
-
-## 🚀 Deployment
-
-### Azure App Service
-
-1. Create App Service and SQL Database
-2. Configure connection strings in App Service Configuration
-3. Deploy via GitHub Actions or Azure DevOps
-
-```yaml
-# .github/workflows/deploy.yml
-name: Deploy to Azure
-on:
-  push:
-    branches: [ main ]
-jobs:
-  build-and-deploy:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v2
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v1
-        with:
-          dotnet-version: 8.0.x
-      - name: Build
-        run: dotnet build --configuration Release
-      - name: Publish
-        run: dotnet publish -c Release -o ./publish
-      - name: Deploy to Azure
-        uses: azure/webapps-deploy@v2
-        with:
-          app-name: lekkoapp
-          publish-profile: ${{ secrets.AZURE_PUBLISH_PROFILE }}
-          package: ./publish
-```
-
-### Docker
-
-```dockerfile
-FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
-WORKDIR /src
-COPY ["LekkoApp/LekkoApp.csproj", "LekkoApp/"]
-RUN dotnet restore "LekkoApp/LekkoApp.csproj"
-COPY . .
-WORKDIR "/src/LekkoApp"
-RUN dotnet build "LekkoApp.csproj" -c Release -o /app/build
-RUN dotnet publish "LekkoApp.csproj" -c Release -o /app/publish
-
-FROM mcr.microsoft.com/dotnet/aspnet:8.0
-WORKDIR /app
-COPY --from=build /app/publish .
-ENTRYPOINT ["dotnet", "LekkoApp.dll"]
-```
-
-## 📊 Performance Optimization
-
-### Implemented Optimizations
-
-- ✅ Eager loading for related entities (`.Include()`)
-- ✅ Pagination for large result sets
-- ✅ Memory caching for dashboard statistics
-- ✅ Async/await throughout
-- ✅ Database indexes on frequently queried columns
-- ✅ Connection pooling
-- ✅ Query optimization with `AsNoTracking()`
-
-### Recommended Production Improvements
-
-- [ ] Add Redis distributed caching
-- [ ] Implement CDN for static assets
-- [ ] Enable response compression
-- [ ] Add database query profiling
-- [ ] Implement lazy loading where appropriate
-- [ ] Use compiled queries for hot paths
+- [ ] Configure rate limiting on `/api/auth/login`
 
 ## 🤝 Contributing
 
@@ -321,8 +260,16 @@ Contributions are welcome! Please follow these steps:
 
 - Follow [C# Coding Conventions](https://docs.microsoft.com/en-us/dotnet/csharp/fundamentals/coding-style/coding-conventions)
 - Write unit tests for new features
-- Update documentation as needed
-- Ensure all tests pass before submitting PR
+- Run `dotnet test`, `npm run lint` and `npm run build` before opening a PR
+
+## 🖼️ Screenshots (classic MVC UI)
+
+![LekkoApp1](LekkoApp.MVC/wwwroot/LekkoApp1.png)
+![LekkoApp2](LekkoApp.MVC/wwwroot/LekkoApp2.png)
+![LekkoApp3](LekkoApp.MVC/wwwroot/LekkoApp3.png)
+![LekkoApp4](LekkoApp.MVC/wwwroot/LekkoApp4.png)
+![LekkoApp5](LekkoApp.MVC/wwwroot/LekkoApp5.png)
+![LekkoApp6](LekkoApp.MVC/wwwroot/LekkoApp6.png)
 
 ## 📝 License
 
@@ -334,10 +281,10 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ## 🙏 Acknowledgments
 
-- [Tabler](https://tabler.io/) - UI components
-- [Tailwind CSS](https://tailwindcss.com/) - Styling framework
 - [ASP.NET Core](https://docs.microsoft.com/aspnet/core/) - Web framework
 - [Entity Framework Core](https://docs.microsoft.com/ef/core/) - ORM
+- [React](https://react.dev/) and [Vite](https://vite.dev/) - Frontend
+- [Tabler](https://tabler.io/) - UI components in the MVC app
 
 ## 📞 Support
 
@@ -345,23 +292,28 @@ For support, email taranovskypasha@icloud.com or open an issue in the repository
 
 ## 🗺️ Roadmap
 
-### Version 1.1
+### Done
+- [x] REST API for integrations
+- [x] React frontend
+- [x] Dark mode
+- [x] Tags on tasks, tag filter
+
+### Next
+- [ ] Sign-up page in the React app
+- [ ] Search and notifications in the top bar
+- [ ] Calendar view
+- [ ] Subtasks in the UI
 - [ ] Email notifications for due dates
 - [ ] Task export/import (CSV, JSON)
-- [ ] Dark mode support
 - [ ] Mobile responsive improvements
-
-### Version 2.0
-- [ ] REST API for integrations
 - [ ] Real-time updates with SignalR
 - [ ] Team collaboration features
-- [ ] Task templates
-- [ ] Advanced reporting
 
 ## 📚 Additional Resources
 
 - [ASP.NET Core Documentation](https://docs.microsoft.com/aspnet/core/)
 - [Entity Framework Core Documentation](https://docs.microsoft.com/ef/core/)
+- [React Documentation](https://react.dev/)
 - [Pomodoro Technique](https://en.wikipedia.org/wiki/Pomodoro_Technique)
 
 ---
