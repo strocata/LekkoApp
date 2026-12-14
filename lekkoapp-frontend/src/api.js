@@ -56,6 +56,15 @@ export const tasks = {
   remove: (id) => api(`/tasks/${id}`, { method: "DELETE" }),
 };
 
+// Pomodoro sessions (LekkoApp.API/Controllers/TimerLogController.cs)
+export const timerLog = {
+  start: (taskId) => api("/timerlog/start", { method: "POST", body: { taskId, pomodoroType: "Work" } }),
+  complete: (sessionId) => api("/timerlog/complete", { method: "POST", body: { sessionId } }),
+  interrupt: (sessionId, reason) => api("/timerlog/interrupt", { method: "POST", body: { sessionId, reason } }),
+  // sessions since a moment in time (we pass local midnight = "today")
+  since: (date) => api(`/timerlog/sessions?from=${encodeURIComponent(date.toISOString())}`),
+};
+
 // Projects (LekkoApp.API/Controllers/ProjectsController.cs)
 export const projects = {
   list: () => api("/projects"),

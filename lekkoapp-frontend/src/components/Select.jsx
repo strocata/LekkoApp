@@ -9,7 +9,7 @@ import { usePopover } from "./usePopover.js";
 //
 // `dot` is optional: a CSS color for a small status dot before the label.
 // Keyboard: ↑/↓ move, Enter/Space pick, Esc closes, Home/End jump, letters jump to a match.
-export default function Select({ id, value, options, onChange }) {
+export default function Select({ id, value, options, onChange, disabled = false }) {
   const [active, setActive] = useState(0); // highlighted option while open
   const buttonRef = useRef(null);
   const listRef = useRef(null);
@@ -74,6 +74,7 @@ export default function Select({ id, value, options, onChange }) {
         className={`select select-btn ${open ? "open" : ""}`}
         aria-haspopup="listbox"
         aria-expanded={open}
+        disabled={disabled}
         onClick={() => (open ? popover.hide() : openList())}
         onKeyDown={handleKeyDown}
       >

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { auth } from "./api.js";
 import Login from "./screens/Login.jsx";
+import TimerProvider from "./timer/TimerProvider.jsx";
 import Sidebar from "./components/Sidebar.jsx";
 import Topbar from "./components/Topbar.jsx";
 import Dashboard from "./screens/Dashboard.jsx";
@@ -85,31 +86,34 @@ export default function App() {
   }
   if (user === null) return <Login onLogin={setUser} />;
 
+  // Everything inside <TimerProvider> can use the shared timer (sidebar + Timer screen).
   return (
-    <div className="app">
-      <Sidebar view={view} setView={setView} user={user} onLogout={handleLogout} />
-      <main className="main">
-        <Topbar crumbs={CRUMBS[view] || ["Lekko"]}>
-          <span className="cap dim">⌘K</span>
-          <button className="iconbtn" title="Search">⌕</button>
-          <button className="iconbtn" title="Notifications">●</button>
-          <button
-            className="iconbtn"
-            title="Toggle theme"
-            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-          >
-            {theme === "dark" ? "☾" : "☀"}
-          </button>
-        </Topbar>
-        <div className="view active">
-          {view === "dashboard" && <Dashboard />}
-          {view === "tasks" && <Tasks />}
-          {view === "projects" && <Projects setView={setView} />}
-          {view === "project" && <ProjectDetail />}
-          {view === "tags" && <Tags />}
-          {view === "timer" && <Timer />}
-        </div>
-      </main>
-    </div>
+    <TimerProvider userId={user.id}>
+      <div className="app">
+        <Sidebar view={view} setView={setView} user={user} onLogout={handleLogout} />
+        <main className="main">
+          <Topbar crumbs={CRUMBS[view] || ["Lekko"]}>
+            <span className="cap dim">⌘K</span>
+            <button className="iconbtn" title="Search">⌕</button>
+            <button className="iconbtn" title="Notifications">●</button>
+            <button
+              className="iconbtn"
+              title="Toggle theme"
+              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+            >
+              {theme === "dark" ? "☾" : "☀"}
+            </button>
+          </Topbar>
+          <div className="view active">
+            {view === "dashboard" && <Dashboard />}
+            {view === "tasks" && <Tasks />}
+            {view === "projects" && <Projects setView={setView} />}
+            {view === "project" && <ProjectDetail />}
+            {view === "tags" && <Tags />}
+            {view === "timer" && <Timer />}
+          </div>
+        </main>
+      </div>
+    </TimerProvider>
   );
 }

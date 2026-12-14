@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { MODES, useTimer } from "../timer/TimerContext.js";
 import Brandmark from "./Brandmark.jsx";
 import NavGlyph from "./NavGlyph.jsx";
 
@@ -34,28 +34,29 @@ function NavList({ items, view, setView }) {
   );
 }
 
-// Mini pomodoro indicator. Mock data for now; wired to the real timer later.
-function NowMini() {
-  const [t, setT] = useState(15 * 60 + 22);
-  useEffect(() => {
-    const i = setInterval(() => setT((v) => Math.max(0, v - 1)), 1000);
-    return () => clearInterval(i);
-  }, []);
-  const m = String(Math.floor(t / 60)).padStart(2, "0");
-  const s = String(t % 60).padStart(2, "0");
+// Mini timer: shows the real app-wide timer; click to open the Timer screen.
+function NowMini({ onOpen }) {
+  const timer = useTimer();
+  const started = timer.running || timer.remaining < timer.total;
+  const state = timer.running ? "Running" : started ? "Paused" : "Idle";
+  const m = String(Math.floor(timer.remaining / 60)).padStart(2, "0");
+  const s = String(timer.remaining % 60).padStart(2, "0");
   return (
-    <div style={{ border: "1px solid var(--line)", borderRadius: 6, padding: "10px 12px", background: "var(--bg-2)", marginTop: 4 }}>
+    <button type="button" className="now-mini" onClick={onOpen} title="Open timer (T)">
       <div className="row spread" style={{ marginBottom: 8 }}>
-        <span className="cap" style={{ color: "var(--accent)" }}>● Focus</span>
-        <span className="cap dim">14:48</span>
+        <span className="cap" style={{ color: timer.running ? "var(--accent)" : undefined }}>
+          {timer.running ? "● " : "○ "}
+          {MODES[timer.mode].label}
+        </span>
+        <span className="cap dim">{state}</span>
       </div>
       <div style={{ fontFamily: "var(--font-display)", fontSize: 28, lineHeight: 1, color: "var(--fg-0)", letterSpacing: "0.04em" }}>
         {m}:{s}
       </div>
       <div className="dim" style={{ fontSize: 11, marginTop: 6, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-        Homework
+        {timer.mode !== "focus" ? "Break" : timer.task ? timer.task.title : "No task"}
       </div>
-    </div>
+    </button>
   );
 }
 
@@ -82,7 +83,7 @@ export default function Sidebar({ view, setView, user, onLogout }) {
 
       <div className="sb-section" style={{ marginTop: "auto" }}>
         <div className="sb-label">Now</div>
-        <NowMini />
+        <NowMini onOpen={() => setView("timer")} />
       </div>
 
       <div className="sb-foot">
