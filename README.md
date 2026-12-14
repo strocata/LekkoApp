@@ -7,6 +7,24 @@
 
 A ToDo list application with an integrated Pomodoro timer. An ASP.NET Core Web API with Entity Framework Core and SQL Server serves a React frontend (Vite). The original ASP.NET Core MVC app is still in the solution and uses the same database.
 
+## 🖼️ Screenshots
+
+![Dashboard](docs/screenshots/dashboard.png)
+
+| Tasks | Pomodoro timer |
+|---|---|
+| ![Tasks](docs/screenshots/tasks.png) | ![Pomodoro timer](docs/screenshots/timer.png) |
+
+| Projects | Project page |
+|---|---|
+| ![Projects](docs/screenshots/projects.png) | ![Project page](docs/screenshots/project.png) |
+
+| Tags | Sign in |
+|---|---|
+| ![Tags](docs/screenshots/tags.png) | ![Sign in](docs/screenshots/login.png) |
+
+The app has a light and a dark theme (toggle in the top bar). Screenshots use demo data.
+
 ## 🌟 Features
 
 ### Task Management

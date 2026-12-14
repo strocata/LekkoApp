@@ -90,8 +90,9 @@ export default function ProjectDetail({ projectId, onBack }) {
         <span className={`status ${status.css}`} style={{ fontSize: 11 }}><span className="dot"></span>{status.label}</span>
       </h1>
       <p className="lede">
-        {project.description && <>{project.description} </>}
-        <span className="dim">{formatRange(start, end)} · {describeEnd(end)}</span>
+        {project.description && <span style={{ display: "block" }}>{project.description}</span>}
+        {/* dates on their own line, never split in the middle */}
+        <span className="dim" style={{ display: "block", whiteSpace: "nowrap" }}>{formatRange(start, end)} · {describeEnd(end)}</span>
       </p>
 
       <div className="panel" style={{ marginBottom: 16 }}>
