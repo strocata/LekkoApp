@@ -15,7 +15,7 @@ const CRUMBS = {
   dashboard: ["Lekko", "Console", "Dashboard"],
   tasks: ["Lekko", "Workspace", "Tasks"],
   projects: ["Lekko", "Workspace", "Projects"],
-  project: ["Lekko", "Projects", "Pomodoro App"],
+  project: ["Lekko", "Workspace", "Projects", "Project"],
   tags: ["Lekko", "Workspace", "Tags"],
   timer: ["Lekko", "Focus", "Pomodoro"],
 };
@@ -35,6 +35,12 @@ export default function App() {
   const [user, setUser] = useState(undefined);
   // `view` = which screen is shown. Changing it re-renders the page.
   const [view, setView] = useState("dashboard");
+  const [projectId, setProjectId] = useState(null); // which project the "project" view shows
+
+  function openProject(id) {
+    setProjectId(id);
+    setView("project");
+  }
   const [theme, setTheme] = useState(loadTheme);
 
   // On first load, ask the API "who am I?". A valid cookie means we skip the login screen.
@@ -107,8 +113,11 @@ export default function App() {
           <div className="view active">
             {view === "dashboard" && <Dashboard user={user} setView={setView} />}
             {view === "tasks" && <Tasks />}
-            {view === "projects" && <Projects setView={setView} />}
-            {view === "project" && <ProjectDetail />}
+            {view === "projects" && <Projects onOpen={openProject} />}
+            {view === "project" && projectId && (
+              // key: a different project = a fresh component with its own state
+              <ProjectDetail key={projectId} projectId={projectId} onBack={() => setView("projects")} />
+            )}
             {view === "tags" && <Tags />}
             {view === "timer" && <Timer />}
           </div>

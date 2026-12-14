@@ -6,7 +6,8 @@ import Select from "./Select.jsx";
 // Modal form for creating (task = null) or editing (task = object) a task.
 // It doesn't call the API itself: it hands the data to onSave / onDelete,
 // and the Tasks screen decides what to do with it.
-export default function TaskForm({ task, projects, onSave, onDelete, onClose }) {
+// `defaults` pre-fills a new task, e.g. { projectId } when adding from a project page.
+export default function TaskForm({ task, defaults, projects, onSave, onDelete, onClose }) {
   const isEdit = Boolean(task);
 
   // One state object for the whole form. `set("title")` makes an onChange handler for that field.
@@ -18,7 +19,7 @@ export default function TaskForm({ task, projects, onSave, onDelete, onClose }) 
     status: task?.status ?? "NotStarted",
     priority: task?.priority ?? "Medium",
     recurrence: task?.recurrence ?? "None",
-    projectId: task?.projectId ?? "",
+    projectId: task?.projectId ?? defaults?.projectId ?? "",
   }));
   const set = (field) => (e) => setForm({ ...form, [field]: e.target.value });
   // Our <Select> hands back the value itself, not an event.

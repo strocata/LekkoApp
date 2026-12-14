@@ -10,5 +10,17 @@ public record ProjectResponse(
     DateTime EndDate,
     bool IsActive,
     ProjectStatus Status,
-    DateTime CreatedAt
+    DateTime CreatedAt,
+    ProjectStats Stats
 );
+
+/// <summary>Progress of a project, from its (non-deleted) tasks.</summary>
+public record ProjectStats(
+    int TaskCount,
+    int CompletedTaskCount,
+    int EstimatedPomodoros,
+    int CompletedPomodoros
+)
+{
+    public static readonly ProjectStats Empty = new(0, 0, 0, 0);
+}

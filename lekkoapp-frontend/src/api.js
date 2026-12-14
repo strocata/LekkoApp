@@ -74,4 +74,8 @@ export const dashboard = {
 // Projects (LekkoApp.API/Controllers/ProjectsController.cs)
 export const projects = {
   list: () => api("/projects"),
+  get: (id) => api(`/projects/${id}`),
+  create: (data) => api("/projects", { method: "POST", body: data }),
+  update: (id, data) => api(`/projects/${id}`, { method: "PUT", body: data }),
+  remove: (id) => api(`/projects/${id}`, { method: "DELETE" }), // its tasks are kept, without a project
 };

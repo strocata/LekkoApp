@@ -1,39 +1,19 @@
-import { useEffect, useState } from "react";
-import { projects as projectsApi, tasks as tasksApi } from "../api.js";
+import { useState } from "react";
+import EmptyState from "../components/EmptyState.jsx";
 import TaskForm from "../components/TaskForm.jsx";
-import { STATUSES, describeDue, pad2, parseUtc, priorityInfo, statusInfo, toRequest } from "../taskUtils.js";
+import TaskTable from "../components/TaskTable.jsx";
+import { useTasks } from "../tasks/useTasks.js";
+import { STATUSES, pad2 } from "../taskUtils.js";
 
 const TABS = [{ value: "all", label: "All" }, ...STATUSES];
 
 export default function Tasks() {
-  const [rows, setRows] = useState([]); // tasks from the API
-  const [projectList, setProjectList] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  // Loading, saving and the "done" checkbox live in a shared hook (also used by the project page).
+  const { tasks: rows, projects: projectList, projectName, loading, error, reload, toggleDone, saveTask, deleteTask } = useTasks();
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
   // editing: null = modal closed, "new" = create form, task object = edit form
   const [editing, setEditing] = useState(null);
-
-  // Load tasks + projects from the API.
-  async function reload() {
-    try {
-      const [t, p] = await Promise.all([tasksApi.list(), projectsApi.list()]);
-      setRows(t);
-      setProjectList(p);
-      setError("");
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  // Run once when the screen opens. (`reload` sets state only after the await, which is fine.)
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { reload(); }, []);
-
-  const projectName = (id) => projectList.find((p) => p.id === id)?.name;
 
   // Search + tab filter happen here, on every render. No extra state needed.
   const q = search.trim().toLowerCase();
@@ -43,29 +23,14 @@ export default function Tasks() {
   const visible = searched.filter((t) => filter === "all" || t.status === filter);
   const countFor = (value) => (value === "all" ? searched.length : searched.filter((t) => t.status === value).length);
 
-  async function toggleDone(task) {
-    const status = task.status === "Completed" ? "NotStarted" : "Completed";
-    // Optimistic update: flip it on screen right away, then tell the API.
-    setRows(rows.map((t) => (t.id === task.id ? { ...t, status } : t)));
-    try {
-      await tasksApi.update(task.id, toRequest({ ...task, status }));
-    } catch (err) {
-      alert(`Could not update task: ${err.message}`);
-    }
-    reload(); // completing a recurring task creates the next one on the server
-  }
-
   async function handleSave(data) {
-    if (editing === "new") await tasksApi.create(data);
-    else await tasksApi.update(editing.id, data);
+    await saveTask(editing === "new" ? null : editing, data);
     setEditing(null);
-    reload();
   }
 
   async function handleDelete() {
-    await tasksApi.remove(editing.id);
+    await deleteTask(editing);
     setEditing(null);
-    reload();
   }
 
   return (
@@ -101,42 +66,17 @@ export default function Tasks() {
 
       <div className="panel">
         {loading ? (
-          <Empty title="Loading…" />
+          <EmptyState title="Loading…" />
         ) : error ? (
-          <Empty title="Could not load tasks" note={error} action={<button className="btn sm" onClick={reload}>Retry</button>} />
+          <EmptyState title="Could not load tasks" note={error} action={<button className="btn sm" onClick={reload}>Retry</button>} />
         ) : visible.length === 0 ? (
           rows.length === 0 ? (
-            <Empty title="No tasks yet" note="Small steps count." action={<button className="btn sm primary" onClick={() => setEditing("new")}>+ New task</button>} />
+            <EmptyState title="No tasks yet" note="Small steps count." action={<button className="btn sm primary" onClick={() => setEditing("new")}>+ New task</button>} />
           ) : (
-            <Empty title="Nothing matches" note="Try another tab or search." />
+            <EmptyState title="Nothing matches" note="Try another tab or search." />
           )
         ) : (
-          <table className="table">
-            <thead>
-              <tr>
-                <th style={{ width: 36 }}></th>
-                <th style={{ width: 44 }}>#</th>
-                <th>Title</th>
-                <th style={{ width: 150 }}>Project</th>
-                <th style={{ width: 150 }}>Pomodoros</th>
-                <th style={{ width: 100 }}>Due</th>
-                <th style={{ width: 100 }}>Priority</th>
-                <th style={{ width: 130 }}>Status</th>
-                <th style={{ width: 36 }}></th>
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((t) => (
-                <TaskTableRow
-                  key={t.id}
-                  task={t}
-                  project={projectName(t.projectId)}
-                  onToggle={() => toggleDone(t)}
-                  onOpen={() => setEditing(t)}
-                />
-              ))}
-            </tbody>
-          </table>
+          <TaskTable tasks={visible} projectName={projectName} onToggle={toggleDone} onOpen={(t) => setEditing(t)} />
         )}
       </div>
 
@@ -157,55 +97,5 @@ export default function Tasks() {
         />
       )}
     </section>
-  );
-}
-
-function TaskTableRow({ task, project, onToggle, onOpen }) {
-  const done = task.status === "Completed";
-  const due = describeDue(parseUtc(task.dueDate), done);
-  const status = statusInfo(task.status);
-  const priority = priorityInfo(task.priority);
-
-  return (
-    <tr onClick={onOpen} style={{ cursor: "pointer" }}>
-      <td onClick={(e) => e.stopPropagation()}>
-        <span className={`checkbox ${done ? "on" : ""}`} onClick={onToggle} title={done ? "Mark as not done" : "Mark as done"}></span>
-      </td>
-      <td className="num">{pad2(task.taskNumber)}</td>
-      <td className="title" style={done ? { color: "var(--fg-3)", textDecoration: "line-through" } : undefined}>
-        {task.title}
-        {task.recurrence !== "None" && <span className="cap dim" style={{ marginLeft: 8 }}>↻ {task.recurrence}</span>}
-      </td>
-      <td>{project ? <span className="tag">{project}</span> : <span className="dim">—</span>}</td>
-      <td>
-        <div className="row" style={{ gap: 8 }}>
-          <div className="dotbar">
-            {Array.from({ length: Math.min(task.estimatedPomodoros, 8) }).map((_, i) => (
-              <i key={i} className={i < task.completedPomodoros ? "on" : ""} />
-            ))}
-          </div>
-          <span className="num">{task.completedPomodoros}/{task.estimatedPomodoros}</span>
-        </div>
-      </td>
-      <td className="num" style={due.overdue ? { color: "var(--bad)" } : undefined}>{due.text}</td>
-      <td><span className={`priority ${priority.css}`}>● {priority.label}</span></td>
-      <td>
-        <span className={`status ${status.css}`}><span className="dot"></span>{status.label}</span>
-      </td>
-      <td><button className="iconbtn" title="Edit">⋯</button></td>
-    </tr>
-  );
-}
-
-function Empty({ title, note, action }) {
-  return (
-    <div style={{ display: "grid", placeItems: "center", minHeight: 220, textAlign: "center", padding: 24 }}>
-      <div>
-        <div className="dots-bg" style={{ width: 64, height: 64, borderRadius: 6, border: "1px dashed var(--line)", margin: "0 auto" }} />
-        <div className="cap" style={{ marginTop: 16 }}>{title}</div>
-        {note && <div className="dim" style={{ fontSize: 12, marginTop: 6, fontFamily: "var(--font-serif)", fontStyle: "italic" }}>{note}</div>}
-        {action && <div style={{ marginTop: 16 }}>{action}</div>}
-      </div>
-    </div>
   );
 }

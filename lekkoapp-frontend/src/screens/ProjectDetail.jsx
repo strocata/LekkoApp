@@ -1,70 +1,149 @@
-import TaskRow from "../components/TaskRow.jsx";
+import { useCallback, useEffect, useState } from "react";
+import { projects as projectsApi } from "../api.js";
+import EmptyState from "../components/EmptyState.jsx";
+import ProjectForm from "../components/ProjectForm.jsx";
+import TaskForm from "../components/TaskForm.jsx";
+import TaskTable from "../components/TaskTable.jsx";
+import { describeEnd, formatRange, fromApiDate, pomodoroShare, progressOf, projectStatusInfo } from "../projectUtils.js";
+import { useTasks } from "../tasks/useTasks.js";
+import { pad2 } from "../taskUtils.js";
 
-// Mock data for now.
-export default function ProjectDetail() {
+export default function ProjectDetail({ projectId, onBack }) {
+  const [project, setProject] = useState(null);
+  const [error, setError] = useState("");
+  const [editingProject, setEditingProject] = useState(false);
+  // editingTask: null = closed, "new" = create (in this project), task object = edit
+  const [editingTask, setEditingTask] = useState(null);
+  const { tasks, projects, loading, toggleDone, saveTask, deleteTask } = useTasks();
+
+  // The project itself (name, dates, stats) comes from /api/projects/{id}.
+  const reloadProject = useCallback(async () => {
+    try {
+      setProject(await projectsApi.get(projectId));
+      setError("");
+    } catch (err) {
+      setError(err.status === 404 ? "This project doesn't exist anymore." : err.message);
+    }
+  }, [projectId]);
+
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { reloadProject(); }, [reloadProject]);
+
+  if (error) {
+    return (
+      <section className="page">
+        <div className="panel">
+          <EmptyState title="Project unavailable" note={error} action={<button className="btn sm" onClick={onBack}>← Back to projects</button>} />
+        </div>
+      </section>
+    );
+  }
+  if (!project) {
+    return <section className="page"><span className="cap">Loading…</span></section>;
+  }
+
+  const own = tasks.filter((t) => t.projectId === projectId);
+  const open = own.filter((t) => t.status !== "Completed" && t.status !== "Cancelled");
+  const done = own.filter((t) => t.status === "Completed" || t.status === "Cancelled");
+  const s = project.stats;
+  const pct = progressOf(s);
+  const status = projectStatusInfo(project.status);
+  const start = fromApiDate(project.startDate);
+  const end = fromApiDate(project.endDate);
+  const dotCount = Math.min(s.estimatedPomodoros, 60); // keep the strip readable for big projects
+
+  // Task changes also change the project's stats, so refresh both.
+  async function handleToggle(task) {
+    await toggleDone(task);
+    reloadProject();
+  }
+  async function handleSaveTask(data) {
+    await saveTask(editingTask === "new" ? null : editingTask, data);
+    setEditingTask(null);
+    reloadProject();
+  }
+  async function handleDeleteTask() {
+    await deleteTask(editingTask);
+    setEditingTask(null);
+    reloadProject();
+  }
+  async function handleSaveProject(data) {
+    setProject(await projectsApi.update(projectId, data));
+    setEditingProject(false);
+  }
+  async function handleDeleteProject() {
+    await projectsApi.remove(projectId);
+    onBack();
+  }
+
   return (
     <section className="page">
       <div className="row spread" style={{ marginBottom: 8 }}>
-        <span className="cap">Projects / Pomodoro App</span>
+        <button className="linkbtn cap" onClick={onBack}>← Projects</button>
         <div className="row" style={{ gap: 8 }}>
-          <button className="btn ghost">Pause</button>
-          <button className="btn">Complete</button>
-          <button className="btn primary">+ Add task</button>
+          <button className="btn ghost" onClick={() => setEditingProject(true)}>Edit</button>
+          <button className="btn primary" onClick={() => setEditingTask("new")}>+ Add task</button>
         </div>
       </div>
-      <h1>Pomodoro App <span className="status ok" style={{ marginLeft: 12, verticalAlign: "middle" }}><span className="dot"></span>Active</span></h1>
-      <p className="lede">MVP pomodoro app with tasks and analytics. Started Feb 14 · ends Jun 14.</p>
+      <h1 className="row" style={{ gap: 12, flexWrap: "wrap" }}>
+        {project.name}
+        <span className={`status ${status.css}`} style={{ fontSize: 11 }}><span className="dot"></span>{status.label}</span>
+      </h1>
+      <p className="lede">
+        {project.description && <>{project.description} </>}
+        <span className="dim">{formatRange(start, end)} · {describeEnd(end)}</span>
+      </p>
 
       <div className="panel" style={{ marginBottom: 16 }}>
         <div className="panel-h">
-          <span className="t">Project Progress · 18 / 24 pomodoros</span>
-          <div className="right"><span className="cap">75%</span></div>
+          <span className="t">Progress · {s.completedTaskCount} / {s.taskCount} tasks done</span>
+          <div className="right"><span className="cap">{pct}%</span></div>
         </div>
         <div className="panel-b">
-          <div className="dotbar" style={{ flexWrap: "wrap", gap: 4 }}>
-            {Array.from({ length: 24 }).map((_, i) => <i key={i} className={i < 18 ? "on" : ""} style={{ width: 14, height: 14 }} />)}
-          </div>
-          <div className="row spread" style={{ marginTop: 16 }}>
-            <span className="cap">Tasks completed: 6 / 10</span>
-            <span className="cap">Last activity: 2 hours ago</span>
-          </div>
+          <div className="bar"><i style={{ width: `${pct}%` }} /></div>
+          {dotCount > 0 && (
+            <>
+              <div className="row spread" style={{ marginTop: 20, marginBottom: 8 }}>
+                <span className="cap">Pomodoros · {s.completedPomodoros} / {s.estimatedPomodoros}</span>
+                <span className="cap">{pad2(open.length)} tasks open</span>
+              </div>
+              <div className="dotbar" style={{ flexWrap: "wrap", gap: 4 }}>
+                {Array.from({ length: dotCount }).map((_, i) => (
+                  <i key={i} className={i < Math.round(pomodoroShare(s) * dotCount) ? "on" : ""} style={{ width: 14, height: 14 }} />
+                ))}
+              </div>
+            </>
+          )}
         </div>
       </div>
 
       <div className="panel" style={{ marginBottom: 16 }}>
         <div className="panel-h">
-          <span className="t">Current milestone · Pomodoro Engine</span>
-          <div className="right">
-            <span className="cap">Due 14 Jun</span>
-            <button className="btn sm primary">Focus milestone</button>
-          </div>
+          <span className="t">Tasks · {open.length} open</span>
+          <div className="right"><button className="btn sm" onClick={() => setEditingTask("new")}>+ Add task</button></div>
         </div>
-        <div className="panel-b">
-          <div className="row spread" style={{ marginBottom: 8 }}>
-            <span className="cap">Tasks 6 / 10</span>
-            <span className="cap">60%</span>
-          </div>
-          <div className="bar"><i style={{ width: "60%" }} /></div>
-        </div>
+        {loading ? (
+          <EmptyState title="Loading…" />
+        ) : own.length === 0 ? (
+          <EmptyState title="No tasks in this project" note="Add one, or pick this project when editing a task." />
+        ) : (
+          <TaskTable tasks={[...open, ...done]} onToggle={handleToggle} onOpen={(t) => setEditingTask(t)} />
+        )}
       </div>
 
-      <div className="panel" style={{ marginBottom: 16 }}>
-        <div className="panel-h">
-          <span className="t">Tasks · 4 open</span>
-          <div className="right"><button className="btn sm">+ Add task</button></div>
-        </div>
-        <div className="panel-b" style={{ padding: 0 }}>
-          <TaskRow title="Do the dishes" project="Personal" pomos={[0, 0, 0, 0]} due="Today" />
-          <TaskRow title="Refactor TaskRepository" project="Engine" pomos={[1, 1, 1, 1]} due="Mon" />
-          <TaskRow title="Wire dashboard charts" project="Engine" pomos={[1, 1, 0, 0]} due="Wed" last />
-        </div>
-      </div>
-
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 16 }}>
-        <div className="panel"><div className="panel-h"><span className="t">Today</span></div><div className="panel-b"><div className="num" style={{ fontFamily: "var(--font-display)", fontSize: 48 }}>05</div><div className="cap">pomodoros</div></div></div>
-        <div className="panel"><div className="panel-h"><span className="t">This week</span></div><div className="panel-b"><div className="num" style={{ fontFamily: "var(--font-display)", fontSize: 48 }}>18</div><div className="cap">pomodoros</div></div></div>
-        <div className="panel"><div className="panel-h"><span className="t">Last activity</span></div><div className="panel-b"><div className="num" style={{ fontFamily: "var(--font-display)", fontSize: 48 }}>02h</div><div className="cap">ago</div></div></div>
-      </div>
+      {editingProject && (
+        <ProjectForm project={project} onSave={handleSaveProject} onDelete={handleDeleteProject} onClose={() => setEditingProject(false)} />
+      )}
+      {editingTask && (
+        <TaskForm
+          task={editingTask === "new" ? null : editingTask}
+          defaults={{ projectId }}
+          projects={projects}
+          onSave={handleSaveTask}
+          onDelete={handleDeleteTask}
+          onClose={() => setEditingTask(null)}
+        />
+      )}
     </section>
   );
 }
