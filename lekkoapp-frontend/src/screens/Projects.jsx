@@ -109,12 +109,11 @@ function ProjectCard({ project, onOpen }) {
         <p className="muted project-desc">{project.description || <span className="dim">No description</span>}</p>
         <div className="row spread" style={{ marginBottom: 6 }}>
           <span className="cap">Tasks done</span>
-          <span className="num">{pad2(s.completedTaskCount)} / {pad2(s.taskCount)}</span>
+          <span className="num">{pad2(s.completedTaskCount)} / {pad2(s.taskCount)} · {pct}%</span>
         </div>
         <div className="bar"><i style={{ width: `${pct}%` }} /></div>
         <div className="row spread" style={{ marginTop: 16, paddingTop: 12, borderTop: "1px dotted var(--line)" }}>
           <span className="cap">Pomodoros · {s.completedPomodoros}/{s.estimatedPomodoros}</span>
-          <span className="cap">{pct}%</span>
         </div>
         <div className="row spread" style={{ marginTop: 8 }}>
           <span className="cap dim">{formatRange(start, end)}</span>

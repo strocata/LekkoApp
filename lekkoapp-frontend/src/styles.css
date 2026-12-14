@@ -996,6 +996,10 @@ input, select, textarea { font-family: inherit; color: inherit; }
 }
 .table td.num { white-space: nowrap; }
 .mini-tag { flex: none; display: inline-flex; }
+/* A zero-width first item: the first real tag is then never "first on the line",
+   so when it doesn't fit it wraps onto the hidden line whole instead of being cut. */
+.title-tags::before { content: ""; width: 0; height: 20px; margin-right: -6px; }
+.title-tags { align-content: flex-start; } /* line 1 stays on top; wrapped tags sit below, out of sight */
 .mini-tag .tag-chip,
 .tag-chip.more { padding: 0 7px; font-size: 10px; line-height: 18px; gap: 5px; }
 .mini-tag .tag-name { max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
