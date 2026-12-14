@@ -215,7 +215,9 @@ public class TaskRepository : ITaskRepository
     }
 
     /// <summary>
-    /// Soft deletes a task by setting it inactive
+    /// Soft deletes a task: it is flagged IsDeleted and hidden from every query by the
+    /// global filter in ApplicationDbContext, but the row (and its pomodoro sessions)
+    /// stays, so statistics keep counting work that was done on it.
     /// </summary>
     public async Task<bool> SoftDeleteAsync(Guid id)
     {
@@ -228,15 +230,11 @@ public class TaskRepository : ITaskRepository
                 return false;
             }
 
-            // Soft delete implementation - add IsDeleted field to PomodoroTask model
-            // task.IsDeleted = true;
-            // task.UpdatedAt = DateTime.UtcNow;
-
-            // For now, just remove it
-            _context.PomodoroTasks.Remove(task);
+            task.IsDeleted = true;
+            task.UpdatedAt = DateTime.UtcNow;
             await _context.SaveChangesAsync();
 
-            _logger.LogInformation("Deleted task {TaskId}", id);
+            _logger.LogInformation("Soft-deleted task {TaskId}", id);
             return true;
         }
         catch (Exception ex)

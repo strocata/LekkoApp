@@ -325,6 +325,61 @@ public class TaskRepositoryTests : IDisposable
         return task;
     }
 
+    [Fact]
+    public async System.Threading.Tasks.Task SoftDeleteAsync_ShouldFlagTask_AndHideItFromQueries()
+    {
+        // Arrange
+        var task = await CreateTestTask("Task to soft-delete");
+        var kept = await CreateTestTask("Task to keep");
+
+        // Act
+        var result = await _repository.SoftDeleteAsync(task.Id);
+        _context.ChangeTracker.Clear(); // read from the store, not from tracked objects
+
+        // Assert
+        result.Should().BeTrue();
+        (await _context.PomodoroTasks.FindAsync(task.Id)).Should().BeNull("the global filter hides deleted tasks");
+        (await _repository.GetByUserAsync(_testUser)).Select(t => t.Id).Should().Equal(kept.Id);
+
+        var row = await _context.PomodoroTasks.IgnoreQueryFilters().SingleAsync(t => t.Id == task.Id);
+        row.IsDeleted.Should().BeTrue("the row stays in the database");
+    }
+
+    [Fact]
+    public async System.Threading.Tasks.Task SoftDeleteAsync_ShouldKeepPomodoroSessions()
+    {
+        // Arrange
+        var task = await CreateTestTask("Task with history");
+        _context.Pomodoros.Add(new PomodoroSession
+        {
+            Id = Guid.NewGuid(),
+            TaskId = task.Id,
+            Type = PomodoroType.Work,
+            Status = PomodoroSessionStatus.Completed,
+            StartedAt = DateTime.UtcNow.AddMinutes(-25),
+            EndedAt = DateTime.UtcNow
+        });
+        await _context.SaveChangesAsync();
+
+        // Act
+        await _repository.SoftDeleteAsync(task.Id);
+        _context.ChangeTracker.Clear();
+
+        // Assert: the finished pomodoro still exists for statistics
+        var sessions = await _context.Pomodoros.IgnoreQueryFilters().CountAsync(s => s.TaskId == task.Id);
+        sessions.Should().Be(1);
+    }
+
+    [Fact]
+    public async System.Threading.Tasks.Task SoftDeleteAsync_ShouldReturnFalse_WhenTaskDoesNotExist()
+    {
+        // Act
+        var result = await _repository.SoftDeleteAsync(Guid.NewGuid());
+
+        // Assert
+        result.Should().BeFalse();
+    }
+
     public void Dispose()
     {
         _context.Database.EnsureDeleted();

@@ -32,7 +32,7 @@ public sealed class DashboardService : IDashboardService
             .Where(t => t.UserId == userId && !t.IsDeleted);
 
         // A "pomodoro" = a finished focus session. Breaks and interrupted sessions don't count.
-        var weekSessions = await _context.Pomodoros
+        var weekSessions = await _context.Pomodoros.IgnoreQueryFilters() // count sessions of deleted tasks too
             .AsNoTracking()
             .Where(p => p.Task!.UserId == userId
                         && p.Status == PomodoroSessionStatus.Completed

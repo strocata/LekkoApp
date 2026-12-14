@@ -35,7 +35,7 @@ public class TimerLogController : BaseApiController
     {
         var since = from?.ToUniversalTime() ?? DateTime.UtcNow.Date;
 
-        var sessions = await _context.Pomodoros
+        var sessions = await _context.Pomodoros.IgnoreQueryFilters() // history includes deleted tasks
             .Where(s => s.Task!.UserId == CurrentUserId && s.StartedAt >= since)
             .OrderByDescending(s => s.StartedAt)
             .Take(100)
@@ -61,7 +61,7 @@ public class TimerLogController : BaseApiController
         // A user runs one timer at a time. Sessions left open (tab closed, browser crashed)
         // would otherwise block new ones forever, so close them as interrupted.
         var now = DateTime.UtcNow;
-        var openSessions = await _context.Pomodoros
+        var openSessions = await _context.Pomodoros.IgnoreQueryFilters()
             .Where(s => s.EndedAt == null && s.Task!.UserId == CurrentUserId)
             .ToListAsync();
         foreach (var open in openSessions)
@@ -89,7 +89,7 @@ public class TimerLogController : BaseApiController
     [HttpPost("complete")]
     public async Task<IActionResult> CompleteSession([FromBody] TimerSessionFinishDto dto)
     {
-        var session = await _context.Pomodoros
+        var session = await _context.Pomodoros.IgnoreQueryFilters() // task may be deleted mid-session
             .Include(s => s.Task)
             .FirstOrDefaultAsync(s => s.Id == dto.SessionId && s.Task!.UserId == CurrentUserId);
 
@@ -109,7 +109,7 @@ public class TimerLogController : BaseApiController
     [HttpPost("interrupt")]
     public async Task<IActionResult> InterruptSession([FromBody] TimerSessionInterruptDto dto)
     {
-        var session = await _context.Pomodoros
+        var session = await _context.Pomodoros.IgnoreQueryFilters()
             .FirstOrDefaultAsync(s => s.Id == dto.SessionId && s.Task!.UserId == CurrentUserId);
         if (session == null) return NotFound("Session not found");
         if (session.EndedAt != null) return BadRequest("Session already finished");

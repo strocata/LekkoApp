@@ -144,7 +144,11 @@ public class ProjectsController : BaseApiController
         if (project == null) return NotFound();
 
         // The task -> project foreign key has no ON DELETE rule, so detach the tasks first.
-        var tasks = await _context.PomodoroTasks.Where(t => t.ProjectId == id).ToListAsync();
+        // IgnoreQueryFilters: soft-deleted tasks still point at the project and must be detached too.
+        var tasks = await _context.PomodoroTasks
+            .IgnoreQueryFilters()
+            .Where(t => t.ProjectId == id)
+            .ToListAsync();
         foreach (var task in tasks)
             task.ProjectId = null;
 
