@@ -11,5 +11,6 @@ public record UpdateTaskRequest(
     DateTime? DueDate,
     TaskStatus Status,
     Priority Priority,
-    RecurrencePattern Recurrence
+    RecurrencePattern Recurrence,
+    Guid? ProjectId
 );

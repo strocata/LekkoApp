@@ -14,18 +14,26 @@ namespace LekkoApp.API.Controllers;
 public class TasksController : BaseApiController
 {
     private readonly ITaskRepository _taskRepository;
+    private readonly IProjectRepository _projectRepository;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly ILogger<TasksController> _logger;
 
     public TasksController(
         ITaskRepository taskRepository,
+        IProjectRepository projectRepository,
         UserManager<ApplicationUser> userManager,
         ILogger<TasksController> logger)
     {
         _taskRepository = taskRepository;
+        _projectRepository = projectRepository;
         _userManager = userManager;
         _logger = logger;
     }
+
+    // A task may only point at one of the caller's own projects (or none).
+    private async Task<bool> IsOwnProjectOrNone(Guid? projectId, string userId) =>
+        projectId is null
+        || await _projectRepository.GetProjectByIdForUserAsync(projectId.Value, userId) is not null;
 
     [HttpGet]
     public async Task<ActionResult<IEnumerable<TaskResponse>>> Get(
@@ -95,6 +103,9 @@ public class TasksController : BaseApiController
         if (request.DueDate.HasValue && request.DueDate.Value < DateTime.UtcNow)
             return BadRequest(new { error = "Due date cannot be in the past" });
 
+        if (!await IsOwnProjectOrNone(request.ProjectId, user.Id))
+            return BadRequest(new { error = "Project not found" });
+
         var task = new PomodoroTask
         {
             Title = request.Title,
@@ -126,8 +137,14 @@ public class TasksController : BaseApiController
             return Forbid();
         }
 
+        if (!await IsOwnProjectOrNone(request.ProjectId, user.Id))
+            return BadRequest(new { error = "Project not found" });
+
         var wasCompleted = existing.Status == TaskStatus.Completed;
 
+        // `existing` is the entity tracked by the DbContext (FindAsync), so this
+        // ProjectId change is saved by UpdateAsync below together with the rest.
+        existing.ProjectId = request.ProjectId;
         existing.Title = request.Title;
         existing.Description = request.Description;
         existing.EstimatedPomodoros = request.EstimatedPomodoros;

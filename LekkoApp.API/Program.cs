@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using LekkoApp.API.Extensions;
 using LekkoApp.Core.Services;
 using LekkoApp.Data;
@@ -7,7 +8,9 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    // Enums travel as names ("InProgress") both ways, matching what responses already return.
+    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddRepositories();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
@@ -85,7 +88,10 @@ builder.Services.AddCors(options =>
             .WithOrigins(builder.Configuration.GetSection("AllowedOrigins").Get<string[]>()
                          ?? ["http://localhost:5173"])
             .AllowAnyHeader()
-            .AllowAnyMethod();
+            .AllowAnyMethod()
+            // The auth cookie (.LekkoApp.Auth) must travel with cross-origin requests,
+            // otherwise every call after login comes back 401.
+            .AllowCredentials();
     });
 });
 
