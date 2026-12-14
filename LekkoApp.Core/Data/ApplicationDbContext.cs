@@ -36,6 +36,12 @@ namespace LekkoApp.Data
             modelBuilder.Entity<PomodoroTask>()
                 .HasIndex(t => t.IsDeleted);
 
+            // Soft delete: deleted tasks are invisible to every query (API and MVC) unless a
+            // query opts out with IgnoreQueryFilters(). Sessions of deleted tasks remain, so
+            // queries that need history (dashboard stats, timer log) opt out on purpose.
+            modelBuilder.Entity<PomodoroTask>()
+                .HasQueryFilter(t => !t.IsDeleted);
+
             modelBuilder.Entity<PomodoroTask>()
                 .HasIndex(t => new { t.UserId, t.Status, t.DueDate });
 

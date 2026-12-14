@@ -5,4 +5,4 @@ public record DashboardData(
     IReadOnlyList<StatusCount> TasksByStatus,
     IReadOnlyList<DailyCount> PomodorosByDay,
     IReadOnlyList<TaskSummary> OverdueTasks,
-    IReadOnlyList<TaskSummary> ActiveTasks);
+    IReadOnlyList<TaskSummary> UpNext);

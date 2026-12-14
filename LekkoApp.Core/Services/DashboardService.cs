@@ -9,6 +9,8 @@ namespace LekkoApp.Core.Services;
 
 public sealed class DashboardService : IDashboardService
 {
+    private const int DaysInChart = 7;
+
     private readonly ApplicationDbContext _context;
 
     public DashboardService(ApplicationDbContext context)
@@ -16,88 +18,74 @@ public sealed class DashboardService : IDashboardService
         _context = context;
     }
 
-    public async Task<DashboardData> GetForUserAsync(string userId, CancellationToken ct = default)
+    public async Task<DashboardData> GetForUserAsync(string userId, TimeSpan utcOffset, CancellationToken ct = default)
     {
-        var now = DateTime.UtcNow;
-        var today = now.Date;
-        var weekStart = today.AddDays(-6);
+        var nowUtc = DateTime.UtcNow;
+
+        // The user's calendar day, expressed as UTC boundaries for querying.
+        var localToday = DateOnly.FromDateTime(nowUtc + utcOffset);
+        var todayStartUtc = localToday.ToDateTime(TimeOnly.MinValue) - utcOffset;
+        var weekStartUtc = todayStartUtc.AddDays(-(DaysInChart - 1));
 
         var userTasks = _context.PomodoroTasks
             .AsNoTracking()
             .Where(t => t.UserId == userId && !t.IsDeleted);
 
-        var userPomodoros = _context.Pomodoros
+        // A "pomodoro" = a finished focus session. Breaks and interrupted sessions don't count.
+        var weekSessions = await _context.Pomodoros.IgnoreQueryFilters() // count sessions of deleted tasks too
             .AsNoTracking()
-            .Where(p => p.Task!.UserId == userId);
-
-        var totals = await ComputeTotalsAsync(userTasks, userId, now, weekStart, ct);
-        var tasksByStatus = await ComputeTasksByStatusAsync(userTasks, ct);
-        var pomodorosByDay = await ComputePomodorosByDayAsync(userPomodoros, weekStart, ct);
-        var overdueTasks = await LoadTaskListAsync(
-            userTasks.Where(t => t.DueDate < now && t.Status != TaskStatus.Completed)
-                .OrderBy(t => t.DueDate),
-            limit: 5, ct);
-        var activeTasks = await LoadTaskListAsync(
-            userTasks.Where(t => t.Status == TaskStatus.InProgress)
-                .OrderByDescending(t => t.UpdatedAt),
-            limit: 5, ct);
-
-        return new DashboardData(
-            Totals: totals,
-            TasksByStatus: tasksByStatus,
-            PomodorosByDay: pomodorosByDay,
-            OverdueTasks: overdueTasks,
-            ActiveTasks: activeTasks);
-    }
-    
-    private async Task<DashboardTotals> ComputeTotalsAsync(
-        IQueryable<PomodoroTask> userTasks,
-        string userId,
-        DateTime now,
-        DateTime weekStart,
-        CancellationToken ct)
-    {
-        var total = await userTasks.CountAsync(ct);
-        var completed = await userTasks.CountAsync(t => t.Status == TaskStatus.Completed, ct);
-        var inProgress = await userTasks.CountAsync(t => t.Status == TaskStatus.InProgress, ct);
-        var overdue = await userTasks.CountAsync(t => t.DueDate < now && t.Status != TaskStatus.Completed, ct);
-
-        var projectsCount = await _context.Projects
-            .CountAsync(p => p.User!.Id == userId, ct);
-
-        var userPomodoros = _context.Pomodoros.Where(p => p.Task!.UserId == userId);
-        var today = now.Date;
-        var pomodorosToday = await userPomodoros.CountAsync(p => p.StartedAt >= today && p.StartedAt < today.AddDays(1), ct);
-        var pomodorosWeek = await userPomodoros.CountAsync(p => p.StartedAt >= weekStart, ct);
-
-        return new DashboardTotals(
-            TotalProjects: projectsCount,
-            TotalTasks: total,
-            CompletedTasks: completed,
-            InProgressTasks: inProgress,
-            OverdueTasks: overdue,
-            PomodorosToday: pomodorosToday,
-            PomodorosThisWeek: pomodorosWeek,
-            AvgPomodorosPerDay: pomodorosWeek / 7.0);
-    }
-    
-    private static async Task<List<DailyCount>> ComputePomodorosByDayAsync(
-        IQueryable<PomodoroSession> userPomodoros,
-        DateTime weekStart,
-        CancellationToken ct)
-    {
-        var raw = await userPomodoros
-            .Where(p => p.StartedAt >= weekStart)
-            .GroupBy(p => p.StartedAt.Date)
-            .Select(g => new DailyCount(g.Key, g.Count()))
+            .Where(p => p.Task!.UserId == userId
+                        && p.Status == PomodoroSessionStatus.Completed
+                        && (p.Type == null || p.Type == PomodoroType.Work)
+                        && p.StartedAt >= weekStartUtc)
+            .Select(p => new { p.StartedAt, p.EndedAt })
             .ToListAsync(ct);
 
-        return Enumerable.Range(0, 7)
-            .Select(i => weekStart.AddDays(i))
-            .Select(date => raw.FirstOrDefault(r => r.Date == date) ?? new DailyCount(date, 0))
+        var today = weekSessions.Where(s => s.StartedAt >= todayStartUtc).ToList();
+        var focusMinutesToday = (int)Math.Round(today
+            .Where(s => s.EndedAt.HasValue)
+            .Sum(s => (s.EndedAt!.Value - s.StartedAt).TotalMinutes));
+
+        var pomodorosByDay = Enumerable.Range(0, DaysInChart)
+            .Select(i => localToday.AddDays(i - (DaysInChart - 1)))
+            .Select(day => new DailyCount(day,
+                weekSessions.Count(s => DateOnly.FromDateTime(s.StartedAt + utcOffset) == day)))
             .ToList();
+
+        var totals = new DashboardTotals(
+            TotalProjects: await _context.Projects.CountAsync(p => p.User!.Id == userId, ct),
+            TotalTasks: await userTasks.CountAsync(ct),
+            CompletedTasks: await userTasks.CountAsync(t => t.Status == TaskStatus.Completed, ct),
+            InProgressTasks: await userTasks.CountAsync(t => t.Status == TaskStatus.InProgress, ct),
+            OverdueTasks: await Overdue(userTasks, nowUtc).CountAsync(ct),
+            PomodorosToday: today.Count,
+            PomodorosThisWeek: weekSessions.Count,
+            AvgPomodorosPerDay: Math.Round(weekSessions.Count / (double)DaysInChart, 1),
+            FocusMinutesToday: focusMinutesToday);
+
+        var tasksByStatus = await ComputeTasksByStatusAsync(userTasks, ct);
+
+        var overdueTasks = await LoadTaskListAsync(
+            Overdue(userTasks, nowUtc).OrderBy(t => t.DueDate), limit: 5, ct);
+
+        // Up next: open work, in-progress first, then nearest due date (no date last), then priority.
+        var upNext = await LoadTaskListAsync(
+            userTasks
+                .Where(t => t.Status == TaskStatus.InProgress || t.Status == TaskStatus.NotStarted)
+                .OrderBy(t => t.Status == TaskStatus.InProgress ? 0 : 1)
+                .ThenBy(t => t.DueDate == null)
+                .ThenBy(t => t.DueDate)
+                .ThenByDescending(t => t.Priority),
+            limit: 5, ct);
+
+        return new DashboardData(totals, tasksByStatus, pomodorosByDay, overdueTasks, upNext);
     }
-    
+
+    private static IQueryable<PomodoroTask> Overdue(IQueryable<PomodoroTask> tasks, DateTime nowUtc) =>
+        tasks.Where(t => t.DueDate < nowUtc
+                         && t.Status != TaskStatus.Completed
+                         && t.Status != TaskStatus.Cancelled);
+
     private static async Task<List<StatusCount>> ComputeTasksByStatusAsync(
         IQueryable<PomodoroTask> userTasks,
         CancellationToken ct)
@@ -109,7 +97,7 @@ public sealed class DashboardService : IDashboardService
 
         return raw.Select(x => new StatusCount(x.Status, x.Count)).ToList();
     }
-    
+
     private static async Task<List<TaskSummary>> LoadTaskListAsync(
         IQueryable<PomodoroTask> query,
         int limit,
@@ -118,8 +106,9 @@ public sealed class DashboardService : IDashboardService
         return await query
             .Take(limit)
             .Select(t => new TaskSummary(
-                t.Id, t.Title, t.Description,
-                t.Status, t.Priority, t.DueDate, t.ProjectId))
+                t.Id, t.TaskNumber, t.Title, t.Description,
+                t.Status, t.Priority, t.DueDate, t.ProjectId,
+                t.EstimatedPomodoros, t.CompletedPomodoros))
             .ToListAsync(ct);
     }
 }

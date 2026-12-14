@@ -11,5 +11,7 @@ public record UpdateTaskRequest(
     DateTime? DueDate,
     TaskStatus Status,
     Priority Priority,
-    RecurrencePattern Recurrence
+    RecurrencePattern Recurrence,
+    Guid? ProjectId,
+    List<Guid>? TagIds = null // null = leave tags unchanged (update) / none (create)
 );

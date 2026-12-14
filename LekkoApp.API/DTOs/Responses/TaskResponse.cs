@@ -13,5 +13,6 @@ public record TaskResponse(
     DateTime? DueDate,
     Guid? ProjectId,
     DateTime CreatedAt,
-    DateTime? UpdatedAt
+    DateTime? UpdatedAt,
+    IReadOnlyList<TaskTagResponse> Tags
 );

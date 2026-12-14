@@ -1,122 +1,134 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import heroImg from './assets/hero.png'
-import './App.css'
+import { useEffect, useState } from "react";
+import { auth } from "./api.js";
+import Login from "./screens/Login.jsx";
+import TimerProvider from "./timer/TimerProvider.jsx";
+import Sidebar from "./components/Sidebar.jsx";
+import Topbar from "./components/Topbar.jsx";
+import Dashboard from "./screens/Dashboard.jsx";
+import Tasks from "./screens/Tasks.jsx";
+import Projects from "./screens/Projects.jsx";
+import ProjectDetail from "./screens/ProjectDetail.jsx";
+import Tags from "./screens/Tags.jsx";
+import Timer from "./screens/Timer.jsx";
 
-function App() {
-  const [count, setCount] = useState(0)
+const CRUMBS = {
+  dashboard: ["Lekko", "Console", "Dashboard"],
+  tasks: ["Lekko", "Workspace", "Tasks"],
+  projects: ["Lekko", "Workspace", "Projects"],
+  project: ["Lekko", "Workspace", "Projects", "Project"],
+  tags: ["Lekko", "Workspace", "Tags"],
+  timer: ["Lekko", "Focus", "Pomodoro"],
+};
 
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+// Theme is remembered between visits. localStorage can throw (private mode),
+// so reads and writes are wrapped.
+function loadTheme() {
+  try {
+    return localStorage.getItem("lekko-theme") || "light";
+  } catch {
+    return "light";
+  }
 }
 
-export default App
+export default function App() {
+  // `user`: undefined = still checking, null = logged out, object = logged in.
+  const [user, setUser] = useState(undefined);
+  // `view` = which screen is shown. Changing it re-renders the page.
+  const [view, setView] = useState("dashboard");
+  const [projectId, setProjectId] = useState(null); // which project the "project" view shows
+  const [tagFilter, setTagFilter] = useState(null); // Tasks screen: show only tasks with this tag
+
+  function openTasksWithTag(id) {
+    setTagFilter(id);
+    setView("tasks");
+  }
+
+  function openProject(id) {
+    setProjectId(id);
+    setView("project");
+  }
+  const [theme, setTheme] = useState(loadTheme);
+
+  // On first load, ask the API "who am I?". A valid cookie means we skip the login screen.
+  useEffect(() => {
+    auth
+      .me()
+      .then(setUser)
+      .catch(() => setUser(null));
+  }, []);
+
+  async function handleLogout() {
+    try {
+      await auth.logout();
+    } finally {
+      setUser(null);
+      setView("dashboard");
+    }
+  }
+
+  // Whenever `theme` changes: put it on <body> (the CSS reads data-theme) and save it.
+  useEffect(() => {
+    document.body.dataset.theme = theme;
+    try {
+      localStorage.setItem("lekko-theme", theme);
+    } catch {
+      /* ignore */
+    }
+  }, [theme]);
+
+  // Keyboard shortcuts: 1-4 switch screens, T opens the timer. Only when logged in.
+  useEffect(() => {
+    if (!user) return;
+    const onKey = (e) => {
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const map = { 1: "dashboard", 2: "tasks", 3: "projects", 4: "tags", t: "timer", T: "timer" };
+      if (map[e.key]) setView(map[e.key]);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [user]);
+
+  if (user === undefined) {
+    return (
+      <div className="login-wrap">
+        <span className="cap">Loading…</span>
+      </div>
+    );
+  }
+  if (user === null) return <Login onLogin={setUser} />;
+
+  // Everything inside <TimerProvider> can use the shared timer (sidebar + Timer screen).
+  return (
+    <TimerProvider userId={user.id}>
+      <div className="app">
+        <Sidebar view={view} setView={setView} user={user} onLogout={handleLogout} />
+        <main className="main">
+          <Topbar crumbs={CRUMBS[view] || ["Lekko"]}>
+            <span className="cap dim">⌘K</span>
+            <button className="iconbtn" title="Search">⌕</button>
+            <button className="iconbtn" title="Notifications">●</button>
+            <button
+              className="iconbtn"
+              title="Toggle theme"
+              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+            >
+              {theme === "dark" ? "☾" : "☀"}
+            </button>
+          </Topbar>
+          <div className="view active">
+            {view === "dashboard" && <Dashboard user={user} setView={setView} />}
+            {view === "tasks" && <Tasks tagFilter={tagFilter} setTagFilter={setTagFilter} />}
+            {view === "projects" && <Projects onOpen={openProject} />}
+            {view === "project" && projectId && (
+              // key: a different project = a fresh component with its own state
+              <ProjectDetail key={projectId} projectId={projectId} onBack={() => setView("projects")} />
+            )}
+            {view === "tags" && <Tags onOpenTag={openTasksWithTag} />}
+            {view === "timer" && <Timer />}
+          </div>
+        </main>
+      </div>
+    </TimerProvider>
+  );
+}
