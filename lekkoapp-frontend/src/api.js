@@ -1,0 +1,62 @@
+// One place for every call to the backend.
+// It is plain `fetch` plus three conveniences: JSON in/out, the auth cookie,
+// and an error you can catch when the server says no.
+
+// ASP.NET validation errors look like { title, errors: { Title: ["..."] } }.
+function messageFrom(status, body) {
+  if (body?.errors) {
+    const first = Object.values(body.errors).flat()[0];
+    if (first) return first;
+  }
+  return body?.error || body?.message || body?.title || `Request failed (${status})`;
+}
+
+export class ApiError extends Error {
+  constructor(status, body) {
+    super(messageFrom(status, body));
+    this.status = status; // 401 = not logged in, 403 = forbidden, 423 = locked out, ...
+    this.body = body;
+  }
+}
+
+export async function api(path, { method = "GET", body } = {}) {
+  const res = await fetch(`/api${path}`, {
+    method,
+    credentials: "include", // send/receive the .LekkoApp.Auth cookie
+    headers: body ? { "Content-Type": "application/json" } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+
+  // 204 No Content (e.g. logout) has no body; a crashed server may send HTML instead of JSON.
+  const text = await res.text();
+  let data;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = null;
+  }
+
+  if (!res.ok) throw new ApiError(res.status, data);
+  return data;
+}
+
+// Auth endpoints (LekkoApp.API/Controllers/AuthController.cs)
+export const auth = {
+  me: () => api("/auth/me"),
+  login: (email, password, rememberMe) => api("/auth/login", { method: "POST", body: { email, password, rememberMe } }),
+  logout: () => api("/auth/logout", { method: "POST" }),
+};
+
+// Tasks (LekkoApp.API/Controllers/TasksController.cs)
+export const tasks = {
+  // The API pages results; one big page is plenty for a personal task list.
+  list: () => api("/tasks?pageSize=500"),
+  create: (data) => api("/tasks", { method: "POST", body: data }),
+  update: (id, data) => api(`/tasks/${id}`, { method: "PUT", body: data }),
+  remove: (id) => api(`/tasks/${id}`, { method: "DELETE" }),
+};
+
+// Projects (LekkoApp.API/Controllers/ProjectsController.cs)
+export const projects = {
+  list: () => api("/projects"),
+};
